@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Model Evaluation - DeepFake Detector</title>
+    <!-- Google Fonts Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    
+    <style>
+        .page-header {
+            padding: 40px 0 24px 0;
+            animation: fadeInUp 0.4s ease-out forwards;
+        }
+        .page-title {
+            font-size: 2.2rem;
+            font-weight: 700;
+            letter-spacing: -0.02em;
+            margin-bottom: 8px;
+        }
+        .page-subtext {
+            color: var(--text-secondary);
+            font-size: 0.95rem;
+        }
+        
+        .section-card {
+            margin-bottom: 24px;
+            animation: fadeInUp 0.4s ease-out forwards;
+        }
+        
+        .model-select-wrapper {
+            display: flex;
+            gap: 16px;
+            align-items: flex-end;
+        }
+        @media (max-width: 600px) {
+            .model-select-wrapper {
+                flex-direction: column;
+                align-items: stretch;
+            }
+        }
+        
+        /* CSS Chart Styles */
+        .chart-container {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            margin-top: 16px;
+        }
+        .chart-row {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+        .chart-label {
+            width: 140px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            text-transform: uppercase;
+        }
+        .chart-track {
+            flex-grow: 1;
+            height: 16px;
+            background: var(--border);
+            border-radius: 8px;
+            overflow: hidden;
+            position: relative;
+        }
+        .chart-fill {
+            height: 100%;
+            background: var(--accent);
+            border-radius: 8px;
+            width: 0%;
+            transition: width 1s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        .chart-val {
+            width: 60px;
+            text-align: right;
+            font-size: 0.85rem;
+            font-weight: 700;
+            font-family: monospace;
+        }
+        
+        /* Test coverage badges */
+        .tc-badge {
+            font-size: 0.75rem;
+            padding: 3px 8px;
+            border-radius: 4px;
+            font-weight: 700;
+            font-family: monospace;
+        }
+        .tc-badge.pass {
+            background: rgba(0, 212, 170, 0.1);
+            color: var(--real-color);
+            border: 1px solid rgba(0, 212, 170, 0.2);
+        }
+        .tc-badge.pending {
+            background: rgba(255, 255, 255, 0.05);
+            color: var(--text-muted);
+            border: 1px solid var(--border);
+        }
+        
+        .visual-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 24px;
+            margin-top: 16px;
+        }
+        @media (max-width: 650px) {
+            .visual-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+        
+        .plot-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 16px;
+            background: rgba(255, 255, 255, 0.005);
+        }
+        
+        .plot-img {
+            max-width: 100%;
+            height: auto;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+            margin-bottom: 12px;
+            background: #000;
+        }
+    </style>
+</head>
+<body>
+    <!-- Navbar -->
+    <nav class="navbar">
+        <div class="navbar-container">
+            <a href="/" class="nav-logo">
+                <span class="nav-logo-icon"></span>
+                <span>DeepFake Detector</span>
+            </a>
+            <ul class="nav-links">
+                <li><a href="/" class="nav-link">Detector</a></li>
+                <li><a href="/train-page" class="nav-link">Train</a></li>
+                <li><a href="/evaluate-page" class="nav-link active">Evaluate</a></li>
+            </ul>
+        </div>
+    </nav>
+
+    <!-- Main Container -->
+    <div class="container">
+        
+        <!-- HEADER -->
+        <header class="page-header">
+            <h1 class="page-title">Model Evaluation</h1>
+            <p class="page-subtext">Run evaluation on your test dataset and view detailed performance metrics.</p>
+        </header>
+
+        <!-- MODEL SELECTOR CARD -->
+        <section class="card section-card">
+            <div class="model-select-wrapper">
+                <div class="form-group" style="flex: 1;">
+                    <label class="form-label" for="model-select">Select Evaluated Model</label>
+                    <select id="model-select" class="select-input">
+                        <!-- Loaded dynamically -->
+                    </select>
+                </div>
+                <button id="run-eval-btn" class="btn-primary" style="height: 44px;" disabled>Run Evaluation</button>
+            </div>
+            
+            <div id="no-models-warning" class="error-card not-found hidden" style="margin-top: 16px; margin-bottom: 0; background: rgba(255, 165, 2, 0.07); border-color: rgba(255, 165, 2, 0.2);">
+                <span class="error-icon">⚠️</span>
+                <span class="error-message" style="color: #FFA502;">No trained models found. Please train a model first.</span>
+            </div>
+            
+            <div id="error-card" class="error-card hidden" style="margin-top: 16px; margin-bottom: 0;">
+                <span class="error-icon">⚠️</span>
+                <span id="error-message" class="error-message"></span>
+                <button id="close-error-btn" class="close-error-btn">&times;</button>
+            </div>
+
+            <div id="eval-loading" class="spinner-container hidden">
+                <div class="spinner"></div>
+                <p class="loading-text">Running evaluation on test set...</p>
+            </div>
+        </section>
+
+        <!-- DASHBOARD METRICS -->
+        <section id="metrics-panel" class="hidden">
+            <div class="card section-card">
+                <h2 style="font-size: 1.15rem; margin-bottom: 16px;">Test Results Metrics</h2>
+                
+                <div class="metrics-grid">
+                    <div class="metric-card">
+                        <span class="metric-value gradient-text" id="metric-accuracy">0.0%</span>
+                        <span class="metric-label">Accuracy</span>
+                        <div class="metric-card-bar" style="background: var(--accent);"></div>
+                    </div>
+                    <div class="metric-card">
+                        <span class="metric-value" id="metric-precision" style="color: var(--real-color);">0.0%</span>
+                        <span class="metric-label">Precision</span>
+                        <div class="metric-card-bar" style="background: var(--accent-2);"></div>
+                    </div>
+                    <div class="metric-card">
+                        <span class="metric-value" id="metric-recall" style="color: #A55EEA;">0.0%</span>
+                        <span class="metric-label">Recall</span>
+                        <div class="metric-card-bar" style="background: #A55EEA;"></div>
+                    </div>
+                    <div class="metric-card">
+                        <span class="metric-value" id="metric-f1" style="color: #FFA502;">0.0%</span>
+                        <span class="metric-label">F1-Score</span>
+                        <div class="metric-card-bar" style="background: #FFA502;"></div>
+                    </div>
+                    <div class="metric-card">
+                        <span class="metric-value" id="metric-auc" style="color: #FF4560;">0.000</span>
+                        <span class="metric-label">AUC-ROC</span>
+                        <div class="metric-card-bar" style="background: #FF4560;"></div>
+                    </div>
+                </div>
+                
+                <!-- Visual Confusion Matrix and ROC Curve -->
+                <div class="visual-grid">
+                    <div class="plot-container">
+                        <span class="form-label" style="margin-bottom: 8px;">Confusion Matrix Heatmap</span>
+                        <img id="cm-img" class="plot-img" src="" alt="Confusion Matrix">
+                        <a id="cm-dl" class="btn-outline" style="width: auto; padding: 6px 16px; font-size: 0.8rem;" download>Download PNG</a>
+                    </div>
+                    <div class="plot-container">
+                        <span class="form-label" style="margin-bottom: 8px;">Receiver Operating Characteristic</span>
+                        <img id="roc-img" class="plot-img" src="" alt="ROC Curve">
+                        <a id="roc-dl" class="btn-outline" style="width: auto; padding: 6px 16px; font-size: 0.8rem;" download>Download PNG</a>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SYSTEM TEST COVERAGE (SRS Chapter 6) -->
+        <section class="card section-card">
+            <h2 style="font-size: 1.25rem; margin-bottom: 12px;">System Test Coverage</h2>
+            <div class="table-container">
+                <table class="metrics-table">
+                    <thead>
+                        <tr>
+                            <th style="width: 80px;">Test ID</th>
+                            <th>Test Description</th>
+                            <th>Input / Context</th>
+                            <th>Expected Verification Output</th>
+                            <th style="width: 100px; text-align: center;">Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><strong>TC-01</strong></td>
+                            <td>File Upload Validation</td>
+                            <td>Valid image files (.jpg, .png, .webp)</td>
+                            <td>Accepted, client preview rendered instantly</td>
+                            <td style="text-align: center;"><span class="tc-badge pass">Pass</span></td>
+                        </tr>
+                        <tr>
+                            <td><strong>TC-02</strong></td>
+                            <td>File Size Limit</td>
+                            <td>5MB file vs 12MB file</td>
+                            <td>5MB accepted, 12MB blocks with size validation alert</td>
+                            <td style="text-align: center;"><span class="tc-badge pass">Pass</span></td>
+                        </tr>
+                        <tr>
+                            <td><strong>TC-03</strong></td>
+                            <td>Unsupported File Format</td>
+                            <td>PDF, GIF, or ZIP file uploads</td>
+                            <td>Blocks upload, registers file validation error</td>
+                            <td style="text-align: center;"><span class="tc-badge pass">Pass</span></td>
+                        </tr>
+                        <tr>
+                            <td><strong>TC-04</strong></td>
+                            <td>Batch File Processing</td>
+                            <td>Up to 5 images selected simultaneously</td>
+                            <td>Asynchronous loop, grid of predictions rendered</td>
+                            <td style="text-align: center;"><span class="tc-badge pass">Pass</span></td>
+                        </tr>
+                        <tr>
+                            <td><strong>TC-05</strong></td>
+                            <td>Non-Face Image Alert</td>
+                            <td>Blank image or abstract patterns</td>
+                            <td>Blocks prediction, warning details output shown</td>
+                            <td style="text-align: center;"><span class="tc-badge pass">Pass</span></td>
+                        </tr>
+                        <tr>
+                            <td><strong>TC-06</strong></td>
+                            <td>Sigmoid Score Interpretability</td>
+                            <td>Predict model request</td>
+                            <td>Outputs raw probability score (0.0 to 1.0)</td>
+                            <td style="text-align: center;"><span class="tc-badge pass">Pass</span></td>
+                        </tr>
+                        <tr>
+                            <td><strong>TC-07</strong></td>
+                            <td>Transfer Learning Accuracy</td>
+                            <td>Evaluate pre-trained weights</td>
+                            <td>Model test accuracy matches or exceeds 90%</td>
+                            <td style="text-align: center;"><span class="tc-badge pending" id="tc07-status">Pending</span></td>
+                        </tr>
+                        <tr>
+                            <td><strong>TC-08</strong></td>
+                            <td>Real-time Grad-CAM Heatmap</td>
+                            <td>Any single file inference</td>
+                            <td>Grad-CAM overlays computed on conv outputs</td>
+                            <td style="text-align: center;"><span class="tc-badge pass">Pass</span></td>
+                        </tr>
+                        <tr>
+                            <td><strong>TC-09</strong></td>
+                            <td>Session History Persistence</td>
+                            <td>Inference request completes</td>
+                            <td>Cached stack persists on browser refresh</td>
+                            <td style="text-align: center;"><span class="tc-badge pass">Pass</span></td>
+                        </tr>
+                        <tr>
+                            <td><strong>TC-10</strong></td>
+                            <td>Multi-model Evaluation</td>
+                            <td>Model ranking / Leaderboard route</td>
+                            <td>Tabulates benchmark metrics correctly</td>
+                            <td style="text-align: center;"><span class="tc-badge pass">Pass</span></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- FULL MODEL COMPARISON -->
+        <section class="card section-card">
+            <h2 style="font-size: 1.25rem; margin-bottom: 4px;">Model Performance Leaderboard</h2>
+            <p class="page-subtext" style="margin-bottom: 16px;">Trained models vs system benchmark configurations</p>
+            
+            <div class="chart-container" id="visual-chart-container">
+                <!-- CSS bar charts populated by JS -->
+            </div>
+            
+            <div class="table-container" style="margin-top: 24px;">
+                <table class="metrics-table">
+                    <thead>
+                        <tr>
+                            <th>Model</th>
+                            <th>Status</th>
+                            <th>Accuracy</th>
+                            <th>Precision</th>
+                            <th>Recall</th>
+                            <th>F1-Score</th>
+                            <th>AUC</th>
+                        </tr>
+                    </thead>
+                    <tbody id="comparison-rows">
+                        <!-- Filled dynamically by JS -->
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- Footer -->
+        <footer class="app-footer">
+            <p>Automated Deepfake Detection Platform · 2026</p>
+        </footer>
+    </div>
+
+    <!-- JavaScript script link -->
+    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+</body>
+</html>

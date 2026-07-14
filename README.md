@@ -2,22 +2,18 @@
 
 A state-of-the-art deepfake detection system built with PyTorch and EfficientNet-B0, featuring a user-friendly web interface for real-time image and video analysis.
 
-## ⚙️ Created By
-
-- 👨‍💻 [T RAHUL SINGH](https://github.com/TRahulsingh)
-- 🧑‍💻 [Mallikarjun Macherla](https://github.com/Mallikarjun-Macherla)
-- 🧑‍💻 [Sainath](https://github.com/sainathch45/)
-
 ---
 
 ## 🌟 Features
 
-- **Deep Learning Model**: EfficientNet-B0 architecture fine-tuned for deepfake detection
-- **Multi-format Support**: Analyze both images (.jpg, .jpeg, .png) and videos (.mp4, .mov)
-- **Web Interface**: Interactive Gradio-based web application for easy testing
-- **Real-time Analysis**: Process first frame of videos for quick deepfake detection
-- **Training Pipeline**: Complete PyTorch Lightning training infrastructure
-- **Model Export**: Support for PyTorch (.pt) and ONNX format exports
+- **Deep Learning Model**: EfficientNet architecture (with pre-trained weights) fine-tuned for deepfake detection.
+- **Explainable AI (XAI)**: Dynamic Grad-CAM (Gradient-weighted Class Activation Mapping) visualization displaying heatmaps of model-focus areas.
+- **Multi-format & Batch Support**: Process individual/batch images (.jpg, .jpeg, .png, .webp) and videos (.mp4, .mov).
+- **Web Application Dashboard**: A Flask-based Single Page App (SPA) featuring:
+  - **Detector Dashboard**: Single/batch upload, real-time predictions, and side-by-side Grad-CAM visualizations.
+  - **Training Interface**: Real-time terminal log viewer, stage tracking, and accuracy/loss curves.
+  - **Evaluation Hub**: Interactive model selector, performance metric animations, confusion matrices, ROC curves, and comparative leaderboards.
+- **Robustness Simulation**: Script to test model resilience against Gaussian blur and low JPEG compression qualities.
 
 ## 📐 System Architecture
 
@@ -27,15 +23,16 @@ For detailed system architecture diagrams, data flow, and component interactions
 
 ### Prerequisites
 
-- Python 3.8 or higher
-- CUDA-compatible GPU (optional, but recommended for training)
+- Python 3.9 or higher
+- PyTorch & TorchVision
+- OpenCV, Matplotlib, Flask, and NumPy
 
 ### Installation
 
 1. **Clone the repository:**
    ```bash
-   git clone https://github.com/TRahulsingh/DeepfakeDetector.git
-   cd DeepfakeDetector
+   git clone https://github.com/jas127/Deepfake-Image-Detection.git
+   cd Deepfake-Image-Detection
    ```
 
 2. **Install dependencies:**
@@ -43,23 +40,23 @@ For detailed system architecture diagrams, data flow, and component interactions
    pip install -r requirements.txt
    ```
 
-3. **Download a pre-trained model** (or train your own):
-   - Place your model file as `models/best_model-v3.pt`
+3. **Verify Model Weights:**
+   - Ensure the trained model is placed at `models/best_model-v3.pt`.
 
 ### Usage
 
-#### 🖥️ Web Application
+#### 🖥️ Web Application Dashboard
 
-Launch the interactive web interface:
+Launch the interactive Flask web server:
 
 ```bash
 python web-app.py
 ```
 
-The web app will open in your browser where you can:
-- Drag and drop images or videos
-- View real-time predictions with confidence scores
-- See preview of analyzed content
+Open `http://127.0.0.1:5001` in your browser to access the dashboard tabs:
+- **Detector**: Verify individual/batch files, visualize Grad-CAM activation maps, and inspect confidence indicators.
+- **Train**: Select CNN backbones, trigger training loops, and view terminal logs.
+- **Evaluate**: Generate confusion matrices, ROC plots, and compare architectures.
 
 #### 🔍 Command Line Classification
 
@@ -74,7 +71,6 @@ python classify.py path/to/your/image.jpg
 Process videos from a folder:
 
 ```bash
-# Place videos in 'videos_to_predict' folder, then run:
 python inference/video_inference.py
 ```
 

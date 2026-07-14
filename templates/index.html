@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DeepFake Detector - AI Image Verification</title>
+    <!-- Google Fonts Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=2">
+    
+    <style>
+        /* Page specific styles */
+        .hero-section {
+            text-align: center;
+            padding: 40px 0 32px 0;
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 16px;
+        }
+        
+        .hero-glow {
+            position: absolute;
+            width: 250px;
+            height: 250px;
+            background: radial-gradient(circle, rgba(108, 99, 255, 0.15) 0%, rgba(10, 10, 15, 0) 70%);
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            z-index: -1;
+            pointer-events: none;
+        }
+        
+        .hero-title {
+            font-size: 1.8rem;
+            font-weight: 300;
+            letter-spacing: -0.02em;
+            line-height: 1.2;
+        }
+        
+        .hero-title-bold {
+            font-size: 2.8rem;
+            font-weight: 800;
+            display: block;
+            margin-top: 4px;
+        }
+        
+        .hero-subtext {
+            color: var(--text-secondary);
+            font-size: 0.95rem;
+            max-width: 540px;
+            line-height: 1.6;
+        }
+        
+        .hero-stats {
+            display: flex;
+            gap: 12px;
+            margin-top: 4px;
+        }
+        
+        /* Upload preview and wrapper */
+        .upload-wrapper {
+            max-width: 640px;
+            margin: 0 auto 32px auto;
+        }
+        
+        .preview-wrapper {
+            position: relative;
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 12px;
+        }
+        
+        .preview-img {
+            max-width: 100%;
+            max-height: 280px;
+            object-fit: cover;
+            border-radius: 10px;
+            border: 1px solid var(--border);
+        }
+        
+        .change-btn {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background: rgba(10, 10, 15, 0.8);
+            border: 1px solid var(--border);
+            color: var(--text-primary);
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            cursor: pointer;
+            backdrop-filter: blur(4px);
+            transition: all 0.2s;
+        }
+        .change-btn:hover {
+            background: var(--fake-color);
+            border-color: var(--fake-color);
+        }
+        
+        .upload-actions {
+            display: flex;
+            gap: 16px;
+            margin-top: 16px;
+        }
+        @media (max-width: 480px) {
+            .upload-actions {
+                flex-direction: column;
+            }
+        }
+        
+        /* Single Result Panel */
+        .result-panel {
+            margin-bottom: 32px;
+            animation: fadeInUp 0.4s ease-out forwards;
+        }
+        
+        .result-grid {
+            display: grid;
+            grid-template-columns: 1.1fr 0.9fr;
+            gap: 32px;
+        }
+        @media (max-width: 768px) {
+            .result-grid {
+                grid-template-columns: 1fr;
+                gap: 24px;
+            }
+        }
+        
+        .visual-column {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+        
+        .visual-label {
+            font-size: 0.8rem;
+            font-weight: 700;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+        
+        .visual-box {
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            overflow: hidden;
+            background: #000;
+            aspect-ratio: 1.4;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .visual-box img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+        
+        .info-column {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            justify-content: center;
+        }
+        
+        .score-display-wrapper {
+            display: flex;
+            align-items: baseline;
+            gap: 8px;
+        }
+        
+        .score-display-val {
+            font-size: 3rem;
+            font-weight: 800;
+            line-height: 1;
+            font-family: monospace;
+        }
+        
+        /* Expandable Accordion */
+        .accordion {
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            overflow: hidden;
+            background: rgba(255, 255, 255, 0.01);
+        }
+        
+        .accordion-trigger {
+            width: 100%;
+            background: transparent;
+            border: none;
+            color: var(--text-primary);
+            padding: 14px 16px;
+            text-align: left;
+            font-size: 0.85rem;
+            font-weight: 600;
+            cursor: pointer;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .accordion-content {
+            padding: 0 16px 14px 16px;
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            line-height: 1.5;
+            display: none;
+        }
+        
+        /* Batch Results Grid */
+        .batch-panel {
+            margin-bottom: 32px;
+            animation: fadeInUp 0.4s ease-out forwards;
+        }
+        
+        .batch-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+            margin: 16px 0;
+        }
+        @media (max-width: 600px) {
+            .batch-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+        
+        .batch-item-card {
+            background: rgba(255, 255, 255, 0.02);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 12px;
+            display: flex;
+            gap: 16px;
+            align-items: center;
+        }
+        
+        .batch-thumb {
+            width: 90px;
+            height: 90px;
+            object-fit: cover;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+            flex-shrink: 0;
+        }
+        
+        .batch-info {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            flex-grow: 1;
+            overflow: hidden;
+        }
+        
+        .batch-filename {
+            font-size: 0.85rem;
+            font-weight: 600;
+            white-space: nowrap;
+            overflow: hidden;
+            text-transform: none;
+            text-overflow: ellipsis;
+        }
+        
+        /* History Section */
+        .history-section {
+            border-top: 1px solid var(--border);
+            padding-top: 32px;
+            margin-top: 16px;
+        }
+        
+        .history-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+        }
+        
+        .history-title {
+            font-size: 1.1rem;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .clear-history-btn {
+            background: transparent;
+            border: none;
+            color: var(--text-muted);
+            font-size: 0.8rem;
+            cursor: pointer;
+            transition: color 0.2s;
+            text-decoration: underline;
+        }
+        .clear-history-btn:hover {
+            color: var(--fake-color);
+        }
+        
+        .history-row {
+            display: flex;
+            gap: 16px;
+            overflow-x: auto;
+            padding: 4px 4px 16px 4px;
+        }
+        
+        .history-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 12px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            width: 210px;
+            flex-shrink: 0;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        .history-card:hover {
+            border-color: var(--accent);
+            transform: translateY(-1px);
+        }
+        
+        .history-thumb {
+            width: 50px;
+            height: 50px;
+            object-fit: cover;
+            border-radius: 6px;
+            border: 1px solid var(--border);
+        }
+        
+        .history-details {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            overflow: hidden;
+        }
+        
+        .history-verdict {
+            font-size: 0.75rem;
+            font-weight: 700;
+        }
+        
+        .history-meta {
+            font-size: 0.7rem;
+            color: var(--text-muted);
+        }
+        
+        .history-placeholder {
+            color: var(--text-muted);
+            font-size: 0.85rem;
+            padding: 24px 0;
+            text-align: center;
+            width: 100%;
+        }
+        
+        /* Expand arrow transition */
+        .accordion-arrow {
+            transition: transform 0.2s;
+        }
+        .accordion-trigger.open .accordion-arrow {
+            transform: rotate(180deg);
+        }
+    </style>
+</head>
+<body>
+    <!-- Navbar -->
+    <nav class="navbar">
+        <div class="navbar-container">
+            <a href="/" class="nav-logo">
+                <span class="nav-logo-icon"></span>
+                <span>DeepFake Detector</span>
+            </a>
+            <ul class="nav-links">
+                <li><a href="/" class="nav-link active">Detector</a></li>
+                <li><a href="/train-page" class="nav-link">Train</a></li>
+                <li><a href="/evaluate-page" class="nav-link">Evaluate</a></li>
+            </ul>
+        </div>
+    </nav>
+
+    <!-- Main Container -->
+    <div class="container">
+        
+        <!-- HERO SECTION -->
+        <header class="hero-section">
+            <div class="hero-glow"></div>
+            <span class="pill-badge" style="background: rgba(108, 99, 255, 0.1); border-color: rgba(108, 99, 255, 0.2); color: var(--accent);">
+                Powered by EfficientNetB4 · Transfer Learning
+            </span>
+            <h1 class="hero-title">
+                Is This Image 
+                <span class="hero-title-bold gradient-text">Real or Fake?</span>
+            </h1>
+            <p class="hero-subtext">Upload any image. Our AI analyzes it in seconds and tells you if it's authentic or AI-generated.</p>
+            <div class="hero-stats">
+                <span class="pill-badge">✓ 97% Accuracy</span>
+                <span class="pill-badge">⚡ &lt; 5 sec response</span>
+            </div>
+        </header>
+
+        <!-- UPLOAD ZONE CARD -->
+        <div class="upload-wrapper">
+            <div class="card" style="padding: 20px;">
+                <div id="drop-zone" class="upload-zone">
+                    <input type="file" id="file-input" class="upload-input" accept=".jpg,.jpeg,.png,.webp">
+                    <input type="file" id="batch-file-input" class="upload-input hidden" accept=".jpg,.jpeg,.png,.webp" multiple>
+                    
+                    <div id="upload-prompt" class="upload-prompt-content" style="display: flex; flex-direction: column; align-items: center; gap: 8px;">
+                        <!-- Upload Cloud Icon SVG -->
+                        <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                            <polyline points="17 8 12 3 7 8"></polyline>
+                            <line x1="12" y1="3" x2="12" y2="15"></line>
+                        </svg>
+                        <p style="font-weight: 700; font-size: 1rem; color: var(--text-primary);">Drop your image here</p>
+                        <p style="color: var(--text-muted); font-size: 0.85rem;">or click to browse</p>
+                        <div class="upload-pills">
+                            <span class="pill-badge">JPG</span>
+                            <span class="pill-badge">PNG</span>
+                            <span class="pill-badge">WEBP</span>
+                            <span class="pill-badge">Max 10MB</span>
+                        </div>
+                    </div>
+                    
+                    <div id="upload-preview-container" class="preview-wrapper hidden">
+                        <img id="upload-preview-img" class="preview-img" src="" alt="File Preview">
+                        <span id="upload-filename" style="font-size: 0.8rem; color: var(--text-secondary);">filename.jpg</span>
+                        <button id="change-file-btn" class="change-btn">× Change</button>
+                    </div>
+                </div>
+                
+                <div id="error-card" class="error-card hidden" style="margin-top: 16px; margin-bottom: 0;">
+                    <span class="error-icon">⚠️</span>
+                    <span id="error-message" class="error-message"></span>
+                    <button id="close-error-btn" class="close-error-btn">&times;</button>
+                </div>
+                
+                <div class="upload-actions">
+                    <button id="analyze-btn" class="btn-primary" style="flex: 1;" disabled>Analyze Image</button>
+                    <button id="batch-upload-btn" class="btn-outline">Batch Upload</button>
+                </div>
+                
+                <div id="loading-spinner" class="spinner-container hidden">
+                    <div class="spinner"></div>
+                    <p class="loading-text" id="loading-title">Analyzing...</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- SINGLE RESULT DISPLAY -->
+        <section id="result-panel" class="card result-panel hidden">
+            <div class="result-grid">
+                
+                <!-- Left Visuals Column -->
+                <div class="visual-column">
+                    <div>
+                        <div class="visual-label" style="margin-bottom: 8px;">Original Image</div>
+                        <div class="visual-box">
+                            <img id="res-orig-img" src="" alt="Original">
+                        </div>
+                    </div>
+                    <div>
+                        <div class="visual-label" style="margin-bottom: 8px;">Grad-CAM Heatmap</div>
+                        <div class="visual-box">
+                            <img id="res-gradcam-img" src="" alt="Gradcam Activation">
+                        </div>
+                        <p style="font-size: 0.75rem; color: var(--text-muted); margin-top: 6px;">Highlighted regions show features the model focused on to make its decision.</p>
+                    </div>
+                </div>
+                
+                <!-- Right Details Column -->
+                <div class="info-column">
+                    <div>
+                        <div id="res-verdict-badge">✓ AUTHENTIC</div>
+                    </div>
+                    
+                    <div>
+                        <div class="score-display-wrapper">
+                            <span class="score-display-val" id="res-score-pct">94.3%</span>
+                            <span class="metric-label" style="font-size: 0.8rem;">Confidence</span>
+                        </div>
+                    </div>
+                    
+                    <div style="width: 100%;">
+                        <div class="confidence-bar-track">
+                            <div id="res-bar-fill" class="confidence-bar-fill"></div>
+                        </div>
+                    </div>
+                    
+                    <div style="display: flex; justify-content: space-between; font-size: 0.8rem; color: var(--text-secondary);">
+                        <span id="res-raw-score">Raw Score: 0.943</span>
+                        <span id="res-time-taken">Analyzed in 1.2s</span>
+                    </div>
+                    
+                    <!-- Explanation Accordion -->
+                    <div class="accordion">
+                        <button class="accordion-trigger" id="accordion-trigger-btn">
+                            <span>What does this mean?</span>
+                            <svg class="accordion-arrow" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <polyline points="6 9 12 15 18 9"></polyline>
+                            </svg>
+                        </button>
+                        <div class="accordion-content" id="accordion-content-text">
+                            Explanation goes here.
+                        </div>
+                    </div>
+                    
+                    <button id="reset-detector-btn" class="btn-outline" style="width: 100%;">Analyze Another Image</button>
+                </div>
+                
+            </div>
+        </section>
+
+        <!-- BATCH RESULTS DISPLAY -->
+        <section id="batch-panel" class="card batch-panel hidden">
+            <h2 id="batch-heading" style="font-size: 1.25rem; margin-bottom: 16px;">Batch Results (X images)</h2>
+            <div id="batch-results-container" class="batch-grid">
+                <!-- Injected dynamically by JS -->
+            </div>
+            
+            <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid var(--border); padding-top: 16px; margin-top: 16px;">
+                <span id="batch-summary-text" style="font-weight: 700; color: var(--text-primary);">Summary</span>
+                <button id="batch-reset-btn" class="btn-primary" style="padding: 10px 24px;">Analyze More Images</button>
+            </div>
+        </section>
+
+        <!-- SESSION HISTORY -->
+        <section id="history-section" class="history-section">
+            <div class="history-header">
+                <h2 class="history-title">
+                    Recent Analyses 
+                    <span class="pill-badge" id="history-count-badge">0</span>
+                </h2>
+                <button id="clear-history-btn" class="clear-history-btn">Clear History</button>
+            </div>
+            
+            <div id="history-row" class="history-row">
+                <div class="history-placeholder" id="history-placeholder">Your analyzed images will appear here</div>
+                <!-- Filled dynamically by JS -->
+            </div>
+        </section>
+
+        <!-- Footer -->
+        <footer class="app-footer">
+            <p>Automated Deepfake Detection Platform · 2026</p>
+        </footer>
+    </div>
+
+    <!-- Main JavaScript Link -->
+    <script src="{{ url_for('static', filename='js/main.js') }}?v=3"></script>
+</body>
+</html>
